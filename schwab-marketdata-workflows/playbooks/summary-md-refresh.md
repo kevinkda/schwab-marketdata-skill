@@ -47,6 +47,17 @@
    → ≥ 2 = STOP，文件结构异常
 ```
 
+> **缓存现为 opt-in（默认禁用）**：自 cache 默认禁用改动后，未显式启用时
+> `get_cache_stats()` 返回 `enabled == false`，`hit_rate_24h` 恒为 0。周报刷新
+> 若希望走缓存以减压 Schwab 配额，在启动 MCP 前先：
+>
+> ```bash
+> export SCHWAB_CACHE_ENABLED=true   # 也接受 1 / yes / on
+> ```
+>
+> 不启用时本 playbook 仍可正常完成（全部走 Schwab 实时 API）；下方
+> Acceptance 的"缓存命中率"一项**仅在 `SCHWAB_CACHE_ENABLED=true` 时校验**。
+
 ## Steps
 
 ### Step 1 — 拉取 market hours
@@ -194,8 +205,11 @@ git commit -m "data(schwab): summary weekly snapshot $(date -u +%Y-%m-%dT%H:%MZ)
 - [ ] **gitleaks pass**：`pre-commit run gitleaks --files portfolio/summary.md` exit code = 0。
 - [ ] **手写段落未被覆盖**：随机抽 1 段 §周报快照之外的原文（如 §1 账户基础信息），
       `grep -F` 在新文件里**应**仍能找到完整原文。
-- [ ] **缓存命中率 ≥ 50%**：本次 playbook 末尾 `get_cache_stats()` 的 `hit_rate_24h`
-      ≥ 0.5（说明缓存确实减压了 Schwab）。
+- [ ] **缓存命中率 ≥ 50%（仅当 `SCHWAB_CACHE_ENABLED=true` 时校验）**：本次 playbook
+      末尾 `get_cache_stats()`。
+      - 若 `enabled == false`（缓存未启用，默认）→ **跳过本项**，frontmatter 如实
+        写 `缓存命中率: N/A (cache disabled)`；不视为失败。
+      - 若 `enabled == true` → 校验 `hit_rate_24h ≥ 0.5`（说明缓存确实减压了 Schwab）。
 
 ## Rollback
 

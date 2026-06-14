@@ -61,6 +61,20 @@ Phase 6: next leg up
    if missing or truncated → STOP and report "shakeout model source missing".
 ```
 
+> **Cache is now opt-in (disabled by default)**: after the cache
+> default-disabled change, when not explicitly enabled `get_cache_stats()`
+> returns `enabled == false` and `hit_rate_24h` stays 0. To route this run
+> through the DuckDB cache and relieve Schwab quota, export the flag before
+> launching the MCP:
+>
+> ```bash
+> export SCHWAB_CACHE_ENABLED=true   # also accepts 1 / yes / on
+> ```
+>
+> Without it this playbook still completes normally (all calls hit the
+> Schwab live API); the "cache hit rate" Acceptance item below is
+> **only checked when `SCHWAB_CACHE_ENABLED=true`**.
+
 ## Steps
 
 ### Step 1 — Pick the symbols
@@ -176,8 +190,12 @@ Verify each box by running its command and inspecting the output:
       `git -C ${target_repo} diff --stat HEAD~1` is under one of those two
 - [ ] **Health probe still valid**: `uv run python -m schwab_marketdata_mcp.health`
       exit code = 0
-- [ ] **Cache hit rate ≥ 30%**: call `get_cache_stats()` once more at the end;
-      `hit_rate_24h` ≥ 0.3 (proves the cache actually relieved Schwab)
+- [ ] **Cache hit rate ≥ 30% (only checked when `SCHWAB_CACHE_ENABLED=true`)**:
+      call `get_cache_stats()` once more at the end.
+      - If `enabled == false` (cache disabled, the default) → **skip this item**,
+        mark `cache: disabled` in frontmatter; not a failure.
+      - If `enabled == true` → verify `hit_rate_24h ≥ 0.3` (proves the cache
+        actually relieved Schwab).
 - [ ] **gitleaks passes**: `pre-commit run gitleaks --files <changed_files>` exit
       code = 0
 - [ ] **Report has all 7 sections**:
@@ -185,7 +203,10 @@ Verify each box by running its command and inspecting the output:
 - [ ] **No verbatim copy from §10**: spot-check one §10 paragraph; `grep -F`
       should not find a verbatim match in the new report (confirms AI generation,
       not transcription)
-- [ ] **`cache.duckdb` row count grew this run (v0.3 sprint Sprint A AC #9)**:
+- [ ] **`cache.duckdb` row count grew this run (v0.3 sprint Sprint A AC #9)**
+      — only checked when `SCHWAB_CACHE_ENABLED=true`:
+      when cache is disabled (the default) → **skip this item**; no DuckDB write
+      is expected. When enabled:
       call `get_cache_stats()` once during §Pre-flight Step 3 and once at Step 6;
       compare `total_rows` (or `price_history_cache_rows`): the scan must write
       at least one new candle, so `total_rows_after - total_rows_before ≥ 1`

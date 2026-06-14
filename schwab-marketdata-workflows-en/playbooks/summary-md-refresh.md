@@ -54,6 +54,20 @@ TQQQ tracker links, discipline reminders — sit elsewhere in `summary.md`,
    → ≥ 2 = STOP, file structure is corrupt
 ```
 
+> **Cache is now opt-in (disabled by default)**: after the cache
+> default-disabled change, when not explicitly enabled `get_cache_stats()`
+> returns `enabled == false` and `hit_rate_24h` stays 0. For the weekly
+> refresh to use the cache and relieve Schwab quota, export the flag before
+> launching the MCP:
+>
+> ```bash
+> export SCHWAB_CACHE_ENABLED=true   # also accepts 1 / yes / on
+> ```
+>
+> Without it this playbook still completes normally (all calls hit the
+> Schwab live API); the "cache hit rate" Acceptance item below is
+> **only checked when `SCHWAB_CACHE_ENABLED=true`**.
+
 ## Steps
 
 ### Step 1 — Fetch market hours
@@ -215,8 +229,12 @@ After completion, verify each item (run the command, confirm output, then tick):
 - [ ] **hand-written sections untouched**: pick one paragraph from outside
       the §Weekly snapshot section (e.g. §1 account profile) and confirm
       `grep -F` still finds its full text in the new file.
-- [ ] **cache hit rate ≥ 50%**: the closing `get_cache_stats()` `hit_rate_24h`
-      is ≥ 0.5 (proof the cache really reduced Schwab calls).
+- [ ] **cache hit rate ≥ 50% (only checked when `SCHWAB_CACHE_ENABLED=true`)**:
+      the closing `get_cache_stats()`.
+      - If `enabled == false` (cache disabled, the default) → **skip this item**,
+        write `Cache hit rate: N/A (cache disabled)` in frontmatter; not a failure.
+      - If `enabled == true` → verify `hit_rate_24h ≥ 0.5` (proof the cache really
+        reduced Schwab calls).
 
 ## Rollback
 

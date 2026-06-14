@@ -60,6 +60,17 @@
    不存在或被截断 → STOP 并报告 "shakeout 模型来源缺失"
 ```
 
+> **缓存现为 opt-in（默认禁用）**：自 cache 默认禁用改动后，未显式启用时
+> `get_cache_stats()` 返回 `enabled == false`，`hit_rate_24h` 恒为 0。若希望
+> 本次走 DuckDB 缓存以减压 Schwab 配额，在启动 MCP 前先：
+>
+> ```bash
+> export SCHWAB_CACHE_ENABLED=true   # 也接受 1 / yes / on
+> ```
+>
+> 不启用时本 playbook 仍可正常完成（全部走 Schwab 实时 API）；下方
+> Acceptance 的"缓存命中率"一项**仅在 `SCHWAB_CACHE_ENABLED=true` 时校验**。
+
 ## Steps
 
 ### Step 1 — 选取分析标的
@@ -162,13 +173,18 @@ git commit -m "data(schwab): shakeout-v2 analysis $(date -u +%Y-%m-%d)"
 - [ ] **仅 research/ 与 trackers/voo-qqq-tracker.md 被改动**：
       `git -C ${target_repo} diff --stat HEAD~1` 列出的所有文件路径都在这两个目录下
 - [ ] **health_check 仍 valid**：`uv run python -m schwab_marketdata_mcp.health` exit code = 0
-- [ ] **缓存命中率 ≥ 30%**：本次 playbook 末尾再调一次 `get_cache_stats()`，
-      `hit_rate_24h` 至少 0.3（说明缓存确实减压了 Schwab）
+- [ ] **缓存命中率 ≥ 30%（仅当 `SCHWAB_CACHE_ENABLED=true` 时校验）**：本次 playbook
+      末尾再调一次 `get_cache_stats()`。
+      - 若 `enabled == false`（缓存未启用，默认）→ **跳过本项**，frontmatter 标
+        `cache: disabled`；不视为失败。
+      - 若 `enabled == true` → 校验 `hit_rate_24h ≥ 0.3`（说明缓存确实减压了 Schwab）。
 - [ ] **gitleaks pass**：`pre-commit run gitleaks --files <changed_files>` exit code = 0
 - [ ] **报告含全部 7 段**：`grep -c '^##' ${target_repo}/research/shakeout-$(date +%Y-%m-%d).md` ≥ 7
 - [ ] **无来自 §10 的逐字复制**：随机抽 1 段 §10 原文，`grep -F` 在新报告里**不应**出现完整复制
       （确保是 AI 生成而非搬运）
-- [ ] **`cache.duckdb` 行数本次有变化（v0.3 sprint Sprint A AC #9）**：在 §Pre-flight Step 3 与
+- [ ] **`cache.duckdb` 行数本次有变化（v0.3 sprint Sprint A AC #9；仅当 `SCHWAB_CACHE_ENABLED=true` 时校验）**：
+      缓存未启用（默认）时**跳过本项**——无 DuckDB 写入是预期行为。
+      启用时：在 §Pre-flight Step 3 与
       Step 6 各调一次 `get_cache_stats()`，对比 `total_rows`（或 `price_history_cache_rows`）
       字段：本次扫描必然写入新 candle，`total_rows_after - total_rows_before ≥ 1`（除非
       所有 symbol 都全部缓存命中，那种情况下 `_cache_status` 应全部为 "hit"）。
